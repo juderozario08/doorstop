@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- packageNames starts as Doorstop itself, because an empty list would mean "every app".
+     The service swaps in the gated apps as soon as it connects. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/service_description"
+    android:notificationTimeout="0"
+    android:packageNames="app.doorstop"
+    android:settingsActivity="app.doorstop.ui.SettingsActivity" />
