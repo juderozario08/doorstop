@@ -42,6 +42,12 @@ android {
     }
 
     buildTypes {
+        // No shrinking or optimization. The separate ID lets it sit next to the release app.
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+            signingConfigs.findByName("release")?.let { signingConfig = it }
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

@@ -16,46 +16,52 @@ public class Build {
     static final boolean WINDOWS = OS.contains("win") && !OS.contains("darwin");
     static final boolean MAC = OS.contains("mac") || OS.contains("darwin");
     static final Path ROOT = Path.of("").toAbsolutePath();
-    static final Path APK = ROOT.resolve("dist/doorstop.apk");
 
     public static void main(String[] args) throws Exception {
         if (!Files.exists(ROOT.resolve("settings.gradle.kts"))) fail("Run make from the project folder.");
         if (Runtime.version().feature() < 17) {
             fail("Java 17 or newer is needed, but this is " + Runtime.version() + ". Install JDK 21 and try again.");
         }
-        switch (args.length == 0 ? "apk" : args[0]) {
-            case "apk" -> apk();
-            case "install" -> { apk(); install(); }
+        switch (args.length == 0 ? "release" : args[0]) {
+            case "release" -> apk(false);
+            case "debug" -> apk(true);
+            case "install" -> install(apk(false));
+            case "install-debug" -> install(apk(true));
             case "test" -> gradle(sdk(), ":app:testReleaseUnitTest");
             case "clean" -> { delete(ROOT.resolve("app/build")); delete(ROOT.resolve("build")); delete(ROOT.resolve("dist")); }
             default -> System.out.println("""
-                make           build the signed APK (dist/doorstop.apk)
-                make install   build, then install on a phone connected over USB
-                make test      run the rule tests
-                make clean     delete build output (keeps your signing key)""");
+                make                same as make release
+                make release        optimized, signed APK (dist/doorstop.apk)
+                make debug          unoptimized, debuggable APK (dist/doorstop-debug.apk)
+                make install        build release, then install on a phone connected over USB
+                make install-debug  build debug, then install it next to the release app
+                make test           run the rule tests
+                make clean          delete build output (keeps your signing key)""");
         }
     }
 
-    static void apk() throws Exception {
+    static Path apk(boolean debug) throws Exception {
         Path sdk = sdk();
         signingKey();
-        gradle(sdk, ":app:assembleRelease");
-        Path built = ROOT.resolve("app/build/outputs/apk/release/app-release.apk");
+        gradle(sdk, debug ? ":app:assembleDebug" : ":app:assembleRelease");
+        Path built = ROOT.resolve("app/build/outputs/apk/" + (debug ? "debug/app-debug.apk" : "release/app-release.apk"));
+        Path apk = ROOT.resolve(debug ? "dist/doorstop-debug.apk" : "dist/doorstop.apk");
         // Refuse to hand over an APK that a phone would reject.
         List<String> verify = new ArrayList<>(List.of(java()));
         if (Runtime.version().feature() >= 22) verify.add("--enable-native-access=ALL-UNNAMED"); // silences a JDK warning
         verify.addAll(List.of("-jar", sdk.resolve("build-tools/" + BUILD_TOOLS + "/lib/apksigner.jar").toString(),
             "verify", "--min-sdk-version", "26", built.toString()));
         run(Map.of(), verify.toArray(String[]::new));
-        Files.createDirectories(APK.getParent());
-        Files.copy(built, APK, StandardCopyOption.REPLACE_EXISTING);
-        System.out.printf("%nSigned APK ready: %s (%.1f MB)%n", APK, Files.size(APK) / 1e6);
+        Files.createDirectories(apk.getParent());
+        Files.copy(built, apk, StandardCopyOption.REPLACE_EXISTING);
+        System.out.printf("%nSigned %s APK ready: %s (%.1f MB)%n", debug ? "debug" : "release", apk, Files.size(apk) / 1e6);
+        return apk;
     }
 
-    static void install() throws Exception {
+    static void install(Path apk) throws Exception {
         Path adb = sdk().resolve("platform-tools/" + (WINDOWS ? "adb.exe" : "adb"));
         if (!Files.exists(adb)) sdkmanager(sdk(), "platform-tools");
-        run(Map.of(), adb.toString(), "install", "-r", APK.toString());
+        run(Map.of(), adb.toString(), "install", "-r", apk.toString());
     }
 
     // ---- Signing ----

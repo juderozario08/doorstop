@@ -49,7 +49,7 @@
             android:exported="false"
             android:launchMode="singleTask"
             android:resizeableActivity="true"
-            android:taskAffinity="app.doorstop.gate"
+            android:taskAffinity="${applicationId}.gate"
             android:theme="@style/Theme.Doorstop.Gate" />
 
         <service

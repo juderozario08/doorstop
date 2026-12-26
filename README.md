@@ -25,10 +25,14 @@ The first build needs an internet connection and takes a few minutes. If there i
 
 | Command | What it does |
 |---|---|
-| `make` | Builds the signed APK |
-| `make install` | Builds, then installs on a phone connected over USB with USB debugging on |
+| `make` or `make release` | Builds the optimized, signed APK. Use this one day to day |
+| `make debug` | Builds an unoptimized, debuggable APK at `dist/doorstop-debug.apk` |
+| `make install` | Builds release, then installs it on a phone connected over USB with USB debugging on |
+| `make install-debug` | Does the same with the debug build |
 | `make test` | Runs the rule tests |
 | `make clean` | Deletes build output and keeps your signing key |
+
+The debug build is called **Doorstop Debug** and installs next to the release app with its own settings. It is larger and slower, so use the release build to judge battery use. Turn on the gate in only one of them at a time if they cover the same apps.
 
 ### Your signing key
 
