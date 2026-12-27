@@ -2,7 +2,7 @@
 
 Doorstop is an Android app that slows you down before you open the apps you reach for on impulse. You choose the apps. When one opens, a gate appears first, and it can make you wait, ask for one of a limited number of passes, or stay shut.
 
-It can be stricter at home than elsewhere, it stays asleep until one of your chosen apps opens, and everything it stores stays on your phone. There is no account, no server and no tracking, and it has no internet permission.
+Out of the box it only gates apps at home and leaves them alone everywhere else. It stays asleep until one of your chosen apps opens, and everything it stores stays on your phone. There is no account, no server and no tracking, and it has no internet permission.
 
 ## Build it
 
@@ -49,7 +49,7 @@ If you lose the key, uninstall Doorstop before installing a new build. That eras
 1. Copy `dist/doorstop.apk` to your phone and open it, or run `make install`. Android may ask you to allow installs from that source.
 2. Open Doorstop and follow the cards at the top:
    - **Turn on the gate** in Accessibility settings.
-   - **Allow precise location**, if you want different rules at home.
+   - **Allow precise location**, so Doorstop can tell when you are home.
    - **Set your home** while you are there.
    - **Keep the gate running** by setting battery usage to Unrestricted.
 3. Tap **Add an app** and pick any app you like.
@@ -68,7 +68,7 @@ Each app has one rule for home and one for everywhere else:
 | **Wait** | A countdown runs, and then you can open the app for a set time |
 | **No limit** | The app opens normally |
 
-Presets fill in sensible values, and you can change every one of them for each app.
+By default, apps are gated only at home and open normally everywhere else. Presets fill in sensible values, and you can change every one of them for each app.
 
 - **Waits** keep running if you leave the gate. Once a wait ends, you have 10 minutes to open the app. Restarting the phone resets it.
 - **Passes** skip the gate for a few minutes. Set how many you get per day or month, and give an app its own passes or let several apps share them. Unused passes do not carry over.
@@ -81,7 +81,7 @@ Stricter changes apply right away. Looser ones, including removing an app or mov
 
 ### Home
 
-Home is one saved point with a radius, 150 meters by default. If your location cannot be found within 5 seconds, Doorstop uses the home rule, so turning location off does not get around it. If you keep getting home rules while you are out, check that Location Accuracy is on in your phone's location settings. The history records only "home" or "elsewhere", never coordinates.
+Home is one saved point with a radius, 150 meters by default. If location is off or not allowed, Doorstop uses the home rule, so turning it off does not get around the gate. The gate tells you when that happens and how to fix it. If your location is on but cannot be found, turn on Location Accuracy in your phone's location settings. Until you save a home, nowhere counts as home. The history records only "home" or "elsewhere", never coordinates.
 
 ### What it cannot do
 
@@ -93,7 +93,7 @@ Doorstop does nothing until a gated app opens:
 
 - Android filters events, so other apps never wake it.
 - Countdowns are calculated from a start time and only drawn while you are looking at them.
-- Location is requested once, only when a gate is on screen and the home and elsewhere rules differ.
+- Location is looked up only when a gate is on screen and the home and elsewhere rules differ.
 - There are no background jobs, alarms, wake locks, geofences or network calls.
 
 The goal is under 1% of battery a day. To check it on your phone:

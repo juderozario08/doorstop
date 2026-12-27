@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -50,6 +51,8 @@ import app.doorstop.core.RulesEngine
 import app.doorstop.core.RulesEngine.MINUTE
 import app.doorstop.core.UnlockType
 import app.doorstop.data.findPlace
+import app.doorstop.data.hasFineLocation
+import app.doorstop.data.isLocationOn
 import app.doorstop.repository
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -77,7 +80,7 @@ class GateActivity : ComponentActivity() {
         setContent {
             DoorstopTheme(gate = true) {
                 val label = remember(pkg) { appLabel(pkg) }
-                GateScreen(pkg, label, view, ::open, { unlock(UnlockType.PASS) }, { unlock(UnlockType.PEEK) }, ::retryPlace, ::goHome)
+                GateScreen(pkg, label, view, ::open, { unlock(UnlockType.PASS) }, { unlock(UnlockType.PEEK) }, ::retryPlace, ::fix, ::goHome)
             }
         }
     }
@@ -98,6 +101,8 @@ class GateActivity : ComponentActivity() {
 
     private suspend fun run() {
         repository.load()
+        // "Home" is checked again every time, so the gate lifts as soon as you have left.
+        if (repository.lastFix?.place == Place.HOME) repository.lastFix = null
         dropOldFix()
         while (true) {
             val now = SystemClock.elapsedRealtime()
@@ -117,8 +122,7 @@ class GateActivity : ComponentActivity() {
                         continue
                     }
                     val app = repository.state.value.apps[pkg] ?: continue
-                    view = GateView(decision, app, now, assumedHome = decision.place != null && repository.lastFix?.assumed == true,
-                        homeSet = repository.state.value.home != null)
+                    view = GateView(decision, app, now, problem = if (decision.place != null && repository.lastFix?.assumed == true) placeProblem() else null)
                     withTimeoutOrNull(sleepFor(decision, now)) { refresh.receive() }
                 }
             }
@@ -135,6 +139,19 @@ class GateActivity : ComponentActivity() {
     private fun dropOldFix() {
         val fix = repository.lastFix ?: return
         if (fix.assumed || SystemClock.elapsedRealtime() - fix.takenAt > RulesEngine.LOCATION_REUSE) repository.lastFix = null
+    }
+
+    private fun placeProblem() = when {
+        !hasFineLocation() -> PlaceProblem.NOT_ALLOWED
+        !isLocationOn() -> PlaceProblem.TURNED_OFF
+        else -> PlaceProblem.NOT_FOUND
+    }
+
+    /** Coming back to the gate checks the place again. */
+    private fun fix(problem: PlaceProblem) = when (problem) {
+        PlaceProblem.NOT_ALLOWED -> startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        PlaceProblem.TURNED_OFF -> startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+        PlaceProblem.NOT_FOUND -> Unit
     }
 
     private fun retryPlace() {
@@ -184,9 +201,15 @@ private data class GateView(
     val gate: Decision.Gate,
     val app: AppRule,
     val now: Long,
-    val assumedHome: Boolean,
-    val homeSet: Boolean,
+    val problem: PlaceProblem?,
 )
+
+/** Why the phone's place is unknown, and what fixes it. */
+private enum class PlaceProblem(val text: String, val action: String?) {
+    NOT_ALLOWED("Doorstop is not allowed to use precise location.", "Allow location"),
+    TURNED_OFF("Location is turned off on this phone.", "Turn on location"),
+    NOT_FOUND("Your location could not be found.", null),
+}
 
 @Composable
 private fun GateScreen(
@@ -197,6 +220,7 @@ private fun GateScreen(
     onPass: () -> Unit,
     onPeek: () -> Unit,
     onRetry: () -> Unit,
+    onFix: (PlaceProblem) -> Unit,
     onLeave: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -238,14 +262,13 @@ private fun GateScreen(
             Text(
                 detail, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge,
             )
-            if (view.assumedHome) {
+            view.problem?.let { problem ->
                 Spacer(Modifier.height(12.dp))
-                Text(
-                    if (view.homeSet) "Your location could not be found, so home rules apply."
-                    else "Home is not set in Doorstop yet, so home rules apply everywhere.",
-                    color = Amber, style = MaterialTheme.typography.bodyMedium,
-                )
-                if (view.homeSet) TextButton(onRetry) { Text("Check again") }
+                Text("${problem.text} Home rules apply for now.", color = Amber, style = MaterialTheme.typography.bodyMedium)
+                Row {
+                    TextButton(onRetry) { Text("Check again") }
+                    problem.action?.let { TextButton({ onFix(problem) }) { Text(it) } }
+                }
             }
             val wait = (if (gate.place == Place.ELSEWHERE) view.app.elsewhere else view.app.home).waitMin * MINUTE
             Wedge(

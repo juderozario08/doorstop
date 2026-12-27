@@ -9,6 +9,8 @@ import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.Upsert
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import app.doorstop.core.AppRule
 import app.doorstop.core.GateState
 import app.doorstop.core.HomeSpot
@@ -86,9 +88,19 @@ abstract class GateDao {
         AppRule::class, PassGroup::class, PassUse::class, Wait::class, Unlock::class,
         PendingChange::class, HomeSpot::class, GateEvent::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class GateDatabase : RoomDatabase() {
     abstract fun dao(): GateDao
+
+    companion object {
+        /** Version 1 also gated apps away from home. From version 2, that is opt-in. */
+        val ONLY_AT_HOME = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("UPDATE app_rules SET elsewhere_rule = 'NO_LIMIT'")
+                db.execSQL("DELETE FROM pending_changes WHERE setting = 'ELSEWHERE_RULE'")
+            }
+        }
+    }
 }

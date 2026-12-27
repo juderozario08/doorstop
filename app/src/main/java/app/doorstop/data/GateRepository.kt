@@ -33,7 +33,8 @@ import java.time.LocalDate
  * The database is read once per process.
  */
 class GateRepository(private val context: Context) {
-    private val dao = Room.databaseBuilder(context, GateDatabase::class.java, "gate.db").build().dao()
+    private val dao = Room.databaseBuilder(context, GateDatabase::class.java, "gate.db")
+        .addMigrations(GateDatabase.ONLY_AT_HOME).build().dao()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val writes = Channel<suspend () -> Unit>(Channel.UNLIMITED)
 
@@ -162,6 +163,7 @@ class GateRepository(private val context: Context) {
         val new = block(old)
         if (new == old) return
         if (new.home != old.home) lastFix = null
+        noLimitUntil.clear() // New rules count from the next time an app opens.
         _state.value = new
         write { dao.saveRules(new) }
     }

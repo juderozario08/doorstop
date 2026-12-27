@@ -16,6 +16,7 @@ object RulesEngine {
     const val READY_WINDOW = 10 * MINUTE
     const val PEEK_WINDOW = 90 * MINUTE
     const val PEEK_LENGTH = 2 * MINUTE
+    private const val MAX_MARGIN_M = 300.0
 
     // ---- Opening an app ----
 
@@ -29,7 +30,7 @@ object RulesEngine {
     fun decide(state: GateState, pkg: String, fix: PlaceFix?, now: Now): Decision {
         if (isOpen(state, pkg, now)) return Decision.Open
         val app = state.apps.getValue(pkg)
-        if (app.needsPlace && fix == null) return Decision.NeedPlace(notBefore = now.elapsed - LOCATION_REUSE)
+        if (app.needsPlace && fix == null) return Decision.NeedPlace(notBefore = now.elapsed - MINUTE)
 
         val place = if (app.needsPlace) fix!!.place else null
         val rule = if (place == Place.ELSEWHERE) app.elsewhere else app.home
@@ -86,9 +87,9 @@ object RulesEngine {
 
     // ---- Location ----
 
-    /** A vague fix cannot prove you are away, so its error margin counts in favor of home. */
+    /** A vague fix gets some benefit of the doubt towards home, but never enough to reach across town. */
     fun placeOf(home: HomeSpot, lat: Double, lng: Double, accuracyM: Float): Place {
-        val margin = if (accuracyM > home.radiusM) accuracyM.toDouble() else 0.0
+        val margin = if (accuracyM > home.radiusM) minOf(accuracyM.toDouble(), MAX_MARGIN_M) else 0.0
         return if (distanceM(home.lat, home.lng, lat, lng) <= home.radiusM + margin) Place.HOME else Place.ELSEWHERE
     }
 

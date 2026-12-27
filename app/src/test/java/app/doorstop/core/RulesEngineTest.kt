@@ -21,10 +21,16 @@ class RulesEngineTest {
     private fun add(s: GateState, pkg: String, preset: Preset) =
         preset.create(pkg).let { (app, group) -> RulesEngine.addApp(s, app, group) }
 
-    private val base = GateState()
+    /** The defaults leave apps open away from home, so these tests set waits there to cover that path too. */
+    private val defaults = GateState()
         .let { add(it, "food1", Preset.FOOD) }
         .let { add(it, "food2", Preset.FOOD) }
         .let { add(it, "social", Preset.SOCIAL) }
+    private val base = defaults.copy(
+        apps = defaults.apps.mapValues { (pkg, app) ->
+            app.copy(elsewhere = PlaceRule(Rule.WAIT, if (pkg == "social") 5 else 10))
+        },
+    )
 
     private fun home(min: Long) = PlaceFix(Place.HOME, t0 + min * MINUTE)
     private fun away(min: Long) = PlaceFix(Place.ELSEWHERE, t0 + min * MINUTE)
@@ -42,8 +48,17 @@ class RulesEngineTest {
 
     @Test fun locationIsNeededOnlyWhenRulesDiffer() {
         assertTrue(RulesEngine.decide(base, "food1", null, at(0)) is NeedPlace)
-        val same = add(base, "same", Preset.CUSTOM)
+        val (custom, group) = Preset.CUSTOM.create("same")
+        val same = RulesEngine.addApp(base, custom.copy(elsewhere = custom.home), group)
         assertEquals(Status.START_WAIT, gate(same, "same", null, at(0)).status)
+    }
+
+    @Test fun presetsGateOnlyAtHome() {
+        for (preset in Preset.entries) {
+            val s = add(GateState(), "app", preset)
+            assertEquals(Decision.NoLimitHere, RulesEngine.decide(s, "app", away(0), at(0)))
+            assertTrue(RulesEngine.decide(s, "app", home(0), at(0)) is Gate)
+        }
     }
 
     @Test fun blockedAtHomeEvenWithAFinishedWait() {
@@ -175,6 +190,7 @@ class RulesEngineTest {
         assertEquals(Place.HOME, RulesEngine.placeOf(h, 40.001, -74.0, 20f)) // 111 m
         assertEquals(Place.ELSEWHERE, RulesEngine.placeOf(h, 40.002, -74.0, 20f)) // 222 m
         assertEquals(Place.HOME, RulesEngine.placeOf(h, 40.002, -74.0, 2000f))
+        assertEquals(Place.ELSEWHERE, RulesEngine.placeOf(h, 40.0135, -74.0, 2000f)) // 1.5 km
         assertEquals(Place.ELSEWHERE, RulesEngine.placeOf(h, 40.1, -74.0, 2000f)) // 11 km
     }
 }

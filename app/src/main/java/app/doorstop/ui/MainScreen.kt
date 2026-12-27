@@ -75,7 +75,7 @@ fun MainScreen(state: GateState, onAdd: () -> Unit, onEdit: (String) -> Unit, on
             )
         }
         if (state.home == null) item {
-            Step("Set your home", "Until you do, home rules apply everywhere.", "Set home", onHome)
+            Step("Set your home", "Until you do, nowhere counts as home, so apps gated only at home stay open.", "Set home", onHome)
         }
         if (!setup.battery) item {
             Step(
